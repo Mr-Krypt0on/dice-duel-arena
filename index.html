@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dice Duel Arena</title>
+<style>
+:root {
+  --bg: #0a0f16; --panel: rgba(255,255,255,0.05); --border: rgba(255,255,255,0.08);
+  --green: #00ffa3; --pink: #ff3d81; --violet: #b388ff;
+  --text: #e8eef7; --muted: #8b98ab; --radius: 14px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; display: flex; flex-direction: column; line-height: 1.5; }
+header { padding: 26px 16px 6px; text-align: center; }
+header h1 { font-size: 1.7rem; letter-spacing: 0.5px; }
+header h1 span { color: var(--green); }
+header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 14px 16px 32px; display: flex; flex-direction: column; gap: 16px; }
+.panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+.setup { padding: 16px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.setup .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.chip { min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease; }
+.chip:hover { color: var(--text); border-color: rgba(255,255,255,0.22); }
+.chip:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.chip.active { color: var(--violet); border-color: var(--violet); background: rgba(179,136,255,0.12); }
+button.primary { min-height: 44px; padding: 0 30px; border-radius: 10px; border: 1px solid var(--green); background: rgba(0,255,163,0.12); color: var(--green); font: inherit; font-weight: 700; cursor: pointer; transition: background 0.18s ease, transform 0.18s ease; }
+button.primary:hover { background: rgba(0,255,163,0.22); }
+button.primary:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+button.primary:active { transform: scale(0.97); }
+.score-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.score-panel { padding: 14px; text-align: center; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+.score-panel.active { border-color: var(--green); box-shadow: 0 0 18px rgba(0,255,163,0.12); }
+.score-panel .pname { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.score-panel .pscore { font-size: 2.1rem; font-weight: 800; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.score-panel.active .pscore { color: var(--green); }
+.score-panel .turn-pts { font-size: 0.85rem; font-weight: 600; color: var(--violet); min-height: 1.3em; }
+.die-zone { padding: 22px 16px 14px; text-align: center; }
+.die-wrap { width: 80px; height: 80px; perspective: 430px; margin: 0 auto; }
+.die-cube { width: 64px; height: 64px; margin: 8px; position: relative; transform-style: preserve-3d; transform: rotateX(-14deg) rotateY(18deg); transition: transform 0.85s cubic-bezier(0.2, 0.7, 0.25, 1); }
+.dface { position: absolute; width: 64px; height: 64px; border-radius: 12px; background: linear-gradient(145deg, #f5f9ff, #c9d6e8); box-shadow: inset 0 0 12px rgba(0,0,0,0.18); display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 9px; }
+.pip { width: 10px; height: 10px; border-radius: 50%; background: #10233c; opacity: 0; align-self: center; justify-self: center; box-shadow: 0 0 6px rgba(16,35,60,0.4); }
+.pip.on { opacity: 1; }
+.msg { padding: 4px 16px 14px; text-align: center; color: var(--muted); font-size: 0.95rem; min-height: 2.2em; }
+.msg b { color: var(--text); }
+.msg .bust { color: var(--pink); font-weight: 700; }
+.controls { display: flex; gap: 12px; justify-content: center; padding: 4px 16px 18px; flex-wrap: wrap; }
+.controls button { min-height: 44px; min-width: 130px; padding: 0 26px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; transition: background 0.18s ease, opacity 0.18s ease, transform 0.18s ease; }
+.controls button:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.controls button:active { transform: scale(0.97); }
+.controls button:disabled { opacity: 0.45; cursor: not-allowed; }
+#rollBtn { border: 1px solid var(--green); background: rgba(0,255,163,0.12); color: var(--green); }
+#rollBtn:hover:not(:disabled) { background: rgba(0,255,163,0.22); }
+#holdBtn { border: 1px solid var(--violet); background: rgba(179,136,255,0.12); color: var(--violet); }
+#holdBtn:hover:not(:disabled) { background: rgba(179,136,255,0.22); }
+.target-note { text-align: center; color: var(--muted); font-size: 0.8rem; padding-bottom: 16px; }
+.history-panel { padding: 16px; }
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.history-head h2 { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+#resetTallyBtn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(255,61,129,0.5); background: transparent; color: var(--pink); font: inherit; font-weight: 600; cursor: pointer; transition: background 0.18s ease; }
+#resetTallyBtn:hover { background: rgba(255,61,129,0.12); }
+#tallyText { color: var(--text); font-size: 0.95rem; font-weight: 600; }
+#tallySub { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+.overlay { position: fixed; inset: 0; background: rgba(4, 8, 14, 0.82); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+.overlay.show { opacity: 1; pointer-events: auto; }
+.overlay-card { background: #0e1520; border: 1px solid var(--border); border-radius: var(--radius); padding: 28px 24px; text-align: center; max-width: 380px; width: 100%; }
+.overlay-card h2 { font-size: 1.3rem; margin-bottom: 6px; color: var(--green); }
+.overlay-card p { color: var(--muted); font-size: 0.9rem; margin-bottom: 4px; }
+.overlay-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+button.secondary { min-height: 44px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--violet); background: rgba(179,136,255,0.12); color: var(--violet); font: inherit; font-weight: 700; cursor: pointer; transition: background 0.18s ease; }
+button.secondary:hover { background: rgba(179,136,255,0.22); }
+button.secondary:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+.hidden { display: none; }
+footer { text-align: center; color: var(--muted); font-size: 0.78rem; padding: 16px; border-top: 1px solid var(--border); }
+@media (max-width: 480px) {
+  header h1 { font-size: 1.4rem; }
+  .score-panel .pscore { font-size: 1.6rem; }
+  .controls button { min-width: 110px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dice <span>Duel</span> Arena</h1>
+  <p>Roll, bank, and race to 100 points — but beware the 1.</p>
+</header>
+<main>
+  <section class="panel setup" id="setupPanel" aria-label="Game setup">
+    <div class="chips" role="group" aria-label="Game mode">
+      <button class="chip active" data-mode="pvp" aria-pressed="true">Two Players</button>
+      <button class="chip" data-mode="ai" aria-pressed="false">Vs Computer</button>
+    </div>
+    <button class="primary" id="startBtn" aria-label="Start a new game">Start Game</button>
+  </section>
+
+  <section id="gamePanel" class="hidden" aria-label="Game area">
+    <div class="score-panels">
+      <div class="score-panel panel" id="panel0">
+        <span class="pname" id="name0">Player 1</span>
+        <div class="pscore" id="score0">0</div>
+        <div class="turn-pts" id="turnPts0"></div>
+      </div>
+      <div class="score-panel panel" id="panel1">
+        <span class="pname" id="name1">Player 2</span>
+        <div class="pscore" id="score1">0</div>
+        <div class="turn-pts" id="turnPts1"></div>
+      </div>
+    </div>
+
+    <div class="panel die-zone">
+      <div class="die-wrap">
+        <div class="die-cube" id="cube" role="img" aria-label="Die showing 1"></div>
+      </div>
+    </div>
+    <p class="msg" id="gameMsg" aria-live="polite"></p>
+    <div class="controls">
+      <button id="rollBtn" aria-label="Roll the die">Roll</button>
+      <button id="holdBtn" aria-label="Hold and bank turn points">Hold</button>
+    </div>
+    <p class="target-note">First player to reach 100 points wins. Rolling a 1 loses all turn points.</p>
+  </section>
+
+  <section class="panel history-panel" aria-label="Match history">
+    <div class="history-head">
+      <h2>Match tally</h2>
+      <button id="resetTallyBtn" aria-label="Reset match tally">Reset</button>
+    </div>
+    <p id="tallyText">No matches recorded yet.</p>
+    <p id="tallySub">Tally is saved per mode in this browser.</p>
+  </section>
+</main>
+<footer>Dice Duel Arena — classic Pig rules, fully playable offline in your browser.</footer>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-label="Winner announcement">
+  <div class="overlay-card">
+    <h2 id="winnerName">Player 1 wins!</h2>
+    <p id="finalScore">100 — 64</p>
+    <div class="overlay-actions">
+      <button class="primary" id="rematchBtn" aria-label="Play a rematch">Rematch</button>
+      <button class="secondary" id="changeModeBtn" aria-label="Back to setup">Change mode</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var TARGET = 100;
+  var LS_TALLY = "diceDuel.tally.v1";
+  var FACE_T = { 1: "rotateY(0deg)", 2: "rotateY(90deg)", 3: "rotateX(90deg)", 4: "rotateX(-90deg)", 5: "rotateY(-90deg)", 6: "rotateY(180deg)" };
+  var CUBE_ROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+  var PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+
+  var setupPanel = document.getElementById("setupPanel");
+  var gamePanel = document.getElementById("gamePanel");
+  var startBtn = document.getElementById("startBtn");
+  var cube = document.getElementById("cube");
+  var gameMsg = document.getElementById("gameMsg");
+  var rollBtn = document.getElementById("rollBtn");
+  var holdBtn = document.getElementById("holdBtn");
+  var overlay = document.getElementById("overlay");
+  var winnerName = document.getElementById("winnerName");
+  var finalScore = document.getElementById("finalScore");
+  var rematchBtn = document.getElementById("rematchBtn");
+  var changeModeBtn = document.getElementById("changeModeBtn");
+  var tallyText = document.getElementById("tallyText");
+  var resetTallyBtn = document.getElementById("resetTallyBtn");
+
+  var mode = "pvp";
+  var names = ["Player 1", "Player 2"];
+  var scores = [0, 0];
+  var turn = 0;
+  var turnPoints = 0;
+  var gameOver = true;
+  var rolling = false;
+  var rollCount = 0;
+  var starter = 0;
+  var aiTimer = null;
+
+  function loadJSON(key, fallback) {
+    try {
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function saveJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage unavailable */ }
+  }
+  function getTally() {
+    var t = loadJSON(LS_TALLY, { pvp: [0, 0], ai: [0, 0] });
+    if (!t.pvp) { t.pvp = [0, 0]; }
+    if (!t.ai) { t.ai = [0, 0]; }
+    return t;
+  }
+
+  function buildDie() {
+    cube.innerHTML = "";
+    for (var v = 1; v <= 6; v++) {
+      var face = document.createElement("div");
+      face.className = "dface";
+      face.style.transform = FACE_T[v] + " translateZ(32px)";
+      for (var i = 0; i < 9; i++) {
+        var pip = document.createElement("span");
+        pip.className = "pip" + (PIPS[v].indexOf(i) >= 0 ? " on" : "");
+        face.appendChild(pip);
+      }
+      cube.appendChild(face);
+    }
+  }
+
+  function updatePanels() {
+    document.getElementById("name0").textContent = names[0];
+    document.getElementById("name1").textContent = names[1];
+    document.getElementById("score0").textContent = String(scores[0]);
+    document.getElementById("score1").textContent = String(scores[1]);
+    document.getElementById("turnPts0").textContent = (turn === 0 && !gameOver) ? "+" + turnPoints + " this turn" : "";
+    document.getElementById("turnPts1").textContent = (turn === 1 && !gameOver) ? "+" + turnPoints + " this turn" : "";
+    document.getElementById("panel0").classList.toggle("active", !gameOver && turn === 0);
+    document.getElementById("panel1").classList.toggle("active", !gameOver && turn === 1);
+    var humanLocked = (mode === "ai" && turn === 1);
+    var lock = gameOver || rolling || humanLocked;
+    rollBtn.disabled = lock;
+    holdBtn.disabled = lock || turnPoints === 0;
+  }
+
+  function setMessage(html) { gameMsg.innerHTML = html; }
+
+  function renderTally() {
+    var t = getTally();
+    var arr = t[mode];
+    if (arr[0] === 0 && arr[1] === 0) {
+      tallyText.textContent = "No matches recorded yet.";
+    } else {
+      tallyText.textContent = names[0] + " " + arr[0] + " — " + arr[1] + " " + names[1];
+    }
+    document.getElementById("tallySub").textContent = "Mode: " + (mode === "pvp" ? "two players" : "vs computer") + " — saved in this browser.";
+  }
+
+  function rollDie(onSettled) {
+    var value = 1 + Math.floor(Math.random() * 6);
+    rollCount++;
+    var base = CUBE_ROT[value];
+    var x = base[0] + 360 * (rollCount * 2);
+    var y = base[1] + 360 * (rollCount * 2);
+    rolling = true;
+    updatePanels();
+    cube.style.transform = "rotateX(" + x + "deg) rotateY(" + y + "deg)";
+    cube.setAttribute("aria-label", "Die rolling");
+    window.setTimeout(function () {
+      rolling = false;
+      cube.setAttribute("aria-label", "Die showing " + value);
+      onSettled(value);
+    }, 880);
+  }
+
+  function doRoll() {
+    if (gameOver || rolling) { return; }
+    if (mode === "ai" && turn === 1) { return; }
+    rollDie(function (value) {
+      if (gameOver) { return; }
+      if (value === 1) {
+        turnPoints = 0;
+        setMessage("<b>" + names[turn] + "</b> rolled a <span class=\"bust\">1</span> — bust! Turn points lost.");
+        window.setTimeout(switchTurn, 900);
+      } else {
+        turnPoints += value;
+        setMessage("Rolled a <b>" + value + "</b> — <b>" + names[turn] + "</b> now holds <b>" + turnPoints + "</b> this turn.");
+        updatePanels();
+        if (mode === "ai" && turn === 1) { aiDecide(); }
+      }
+    });
+  }
+
+  function doHold() {
+    if (gameOver || rolling || turnPoints === 0) { return; }
+    if (mode === "ai" && turn === 1) { return; }
+    scores[turn] += turnPoints;
+    setMessage("<b>" + names[turn] + "</b> banks <b>" + turnPoints + "</b> points for a total of <b>" + scores[turn] + "</b>.");
+    turnPoints = 0;
+    updatePanels();
+    if (scores[turn] >= TARGET) { winGame(turn); return; }
+    window.setTimeout(switchTurn, 800);
+  }
+
+  function switchTurn() {
+    if (gameOver) { return; }
+    turnPoints = 0;
+    turn = 1 - turn;
+    setMessage("<b>" + names[turn] + "</b>'s turn — roll or hold.");
+    updatePanels();
+    if (mode === "ai" && turn === 1) {
+      aiTimer = window.setTimeout(aiRoll, 800);
+    }
+  }
+
+  function aiRoll() {
+    if (gameOver || turn !== 1 || rolling) { return; }
+    rollDie(function (value) {
+      if (gameOver || turn !== 1) { return; }
+      if (value === 1) {
+        turnPoints = 0;
+        setMessage("<b>Computer</b> rolled a <span class=\"bust\">1</span> — bust! Turn points lost.");
+        window.setTimeout(switchTurn, 900);
+      } else {
+        turnPoints += value;
+        setMessage("Computer rolled a <b>" + value + "</b> — holding <b>" + turnPoints + "</b> this turn.");
+        updatePanels();
+        aiDecide();
+      }
+    });
+  }
+
+  function aiDecide() {
+    if (gameOver || turn !== 1) { return; }
+    var threshold = (scores[0] >= 85) ? 24 : 20;
+    if (scores[1] + turnPoints >= TARGET || turnPoints >= threshold) {
+      aiTimer = window.setTimeout(aiHold, 700);
+    } else {
+      aiTimer = window.setTimeout(aiRoll, 750);
+    }
+  }
+
+  function aiHold() {
+    if (gameOver || turn !== 1 || rolling) { return; }
+    scores[1] += turnPoints;
+    setMessage("<b>Computer</b> banks <b>" + turnPoints + "</b> points for a total of <b>" + scores[1] + "</b>.");
+    turnPoints = 0;
+    updatePanels();
+    if (scores[1] >= TARGET) { winGame(1); return; }
+    window.setTimeout(switchTurn, 800);
+  }
+
+  function winGame(winner) {
+    gameOver = true;
+    if (aiTimer) { window.clearTimeout(aiTimer); aiTimer = null; }
+    updatePanels();
+    winnerName.textContent = names[winner] + " wins!";
+    finalScore.textContent = names[0] + " " + scores[0] + " — " + scores[1] + " " + names[1];
+    var t = getTally();
+    t[mode][winner] += 1;
+    saveJSON(LS_TALLY, t);
+    renderTally();
+    overlay.classList.add("show");
+  }
+
+  function resetGame() {
+    if (aiTimer) { window.clearTimeout(aiTimer); aiTimer = null; }
+    scores = [0, 0];
+    turnPoints = 0;
+    rolling = false;
+    gameOver = false;
+    turn = starter;
+    rollCount = 0;
+    buildDie();
+    cube.style.transform = "rotateX(-14deg) rotateY(18deg)";
+    updatePanels();
+    setMessage("<b>" + names[turn] + "</b> starts — roll the die.");
+    if (mode === "ai" && turn === 1) {
+      aiTimer = window.setTimeout(aiRoll, 900);
+    }
+  }
+
+  startBtn.addEventListener("click", function () {
+    names = (mode === "pvp") ? ["Player 1", "Player 2"] : ["Player 1", "Computer"];
+    starter = 0;
+    setupPanel.classList.add("hidden");
+    gamePanel.classList.remove("hidden");
+    resetGame();
+    renderTally();
+  });
+
+  rematchBtn.addEventListener("click", function () {
+    overlay.classList.remove("show");
+    starter = 1 - starter;
+    resetGame();
+  });
+
+  changeModeBtn.addEventListener("click", function () {
+    overlay.classList.remove("show");
+    gameOver = true;
+    if (aiTimer) { window.clearTimeout(aiTimer); aiTimer = null; }
+    gamePanel.classList.add("hidden");
+    setupPanel.classList.remove("hidden");
+  });
+
+  rollBtn.addEventListener("click", doRoll);
+  holdBtn.addEventListener("click", doHold);
+
+  var modeChips = document.querySelectorAll(".chip[data-mode]");
+  for (var i = 0; i < modeChips.length; i++) {
+    (function (chip) {
+      chip.addEventListener("click", function () {
+        mode = chip.getAttribute("data-mode");
+        for (var j = 0; j < modeChips.length; j++) {
+          var on = modeChips[j] === chip;
+          modeChips[j].classList.toggle("active", on);
+          modeChips[j].setAttribute("aria-pressed", on ? "true" : "false");
+        }
+        renderTally();
+      });
+    })(modeChips[i]);
+  }
+
+  resetTallyBtn.addEventListener("click", function () {
+    var t = getTally();
+    t[mode] = [0, 0];
+    saveJSON(LS_TALLY, t);
+    renderTally();
+  });
+
+  document.addEventListener("keydown", function (ev) {
+    if (overlay.classList.contains("show")) { return; }
+    var tag = document.activeElement ? document.activeElement.tagName : "";
+    if (tag === "INPUT" || tag === "TEXTAREA") { return; }
+    var k = ev.key.toLowerCase();
+    if (k === "r" && !rollBtn.disabled) { ev.preventDefault(); doRoll(); }
+    else if (k === "h" && !holdBtn.disabled) { ev.preventDefault(); doHold(); }
+  });
+
+  try {
+    buildDie();
+    renderTally();
+    updatePanels();
+  } catch (e) { /* ignore init errors */ }
+})();
+</script>
+</body>
+</html>
